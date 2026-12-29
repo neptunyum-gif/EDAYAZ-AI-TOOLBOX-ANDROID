@@ -1,5 +1,5 @@
 
-name: EDAYAZ AI TOOLBOX - APK Builder
+name: EDAYAZ AI TOOLBOX - Build Android APK
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -25,41 +25,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle 8.9
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Locate and prepare Android SDK
-        shell: bash
+      - name: Install Android components
         run: |
-          set -euo pipefail
-
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
-
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager 2>/dev/null | head -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: Android SDK command-line tools not found."
-            exit 1
-          fi
-
-          echo "SDK Manager: $SDKMANAGER"
-
-          yes | "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Generate Android project
         shell: bash
         run: |
           set -e
-
           mkdir -p app/src/main/java/com/edayaz/toolbox
 
           cat > settings.gradle.kts <<'EOF'
@@ -104,6 +86,15 @@ jobs:
                   targetSdk = 35
                   versionCode = 1
                   versionName = "1.0.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
               }
           }
           EOF
@@ -236,6 +227,7 @@ jobs:
                       setTextColor(blue)
                       setTypeface(null, Typeface.BOLD)
                   })
+
                   box.addView(TextView(this).apply {
                       text = description
                       textSize = 13f
@@ -331,6 +323,7 @@ jobs:
                               }.show()
                       }
                   }
+
                   button("Ana sayfa") { dashboard() }
               }
 
@@ -356,6 +349,7 @@ jobs:
                           )
                       }
                   }
+
                   button("Ana sayfa") { dashboard() }
               }
 
@@ -383,6 +377,7 @@ jobs:
                   data: Intent?
               ) {
                   super.onActivityResult(requestCode, resultCode, data)
+
                   if (requestCode == 100 && resultCode == RESULT_OK) {
                       data?.data?.let { uri ->
                           try {
@@ -405,16 +400,15 @@ jobs:
           }
           EOF
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Verify APK
-        shell: bash
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          ls -lh "$APK"
           sha256sum "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
