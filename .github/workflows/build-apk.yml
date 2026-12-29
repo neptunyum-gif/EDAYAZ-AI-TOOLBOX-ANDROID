@@ -49,6 +49,7 @@ jobs:
                   gradlePluginPortal()
               }
           }
+
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
@@ -56,6 +57,7 @@ jobs:
                   mavenCentral()
               }
           }
+
           rootProject.name = "EDAYAZ-AI-TOOLBOX"
           include(":app")
           EOF
@@ -84,6 +86,15 @@ jobs:
                   versionCode = 1
                   versionName = "1.0.0"
               }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
           }
           EOF
 
@@ -94,6 +105,7 @@ jobs:
                   android:allowBackup="true"
                   android:label="EDAYAZ AI TOOLBOX"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
@@ -102,6 +114,7 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
+
               </application>
           </manifest>
           EOF
@@ -130,6 +143,7 @@ jobs:
               private val prompts = mutableListOf<String>()
               private lateinit var content: LinearLayout
               private val blue = Color.rgb(25, 65, 120)
+              private var backupText = ""
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -140,14 +154,26 @@ jobs:
               private fun loadData() {
                   val n = JSONArray(prefs.getString("notes", "[]"))
                   val p = JSONArray(prefs.getString("prompts", "[]"))
-                  for (i in 0 until n.length()) notes.add(n.getString(i))
-                  for (i in 0 until p.length()) prompts.add(p.getString(i))
+
+                  for (i in 0 until n.length()) {
+                      notes.add(n.getString(i))
+                  }
+
+                  for (i in 0 until p.length()) {
+                      prompts.add(p.getString(i))
+                  }
               }
 
               private fun saveData() {
+                  val noteArray = JSONArray()
+                  notes.forEach { noteArray.put(it) }
+
+                  val promptArray = JSONArray()
+                  prompts.forEach { promptArray.put(it) }
+
                   prefs.edit()
-                      .putString("notes", JSONArray(notes).toString())
-                      .putString("prompts", JSONArray(prompts).toString())
+                      .putString("notes", noteArray.toString())
+                      .putString("prompts", promptArray.toString())
                       .apply()
               }
 
@@ -168,6 +194,7 @@ jobs:
                   })
 
                   val scroll = ScrollView(this)
+
                   content = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setPadding(16, 16, 16, 24)
@@ -175,6 +202,7 @@ jobs:
 
                   scroll.addView(content)
                   root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
                   setContentView(root)
               }
 
@@ -203,10 +231,12 @@ jobs:
                   val box = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setPadding(18, 16, 18, 16)
+
                       background = GradientDrawable().apply {
                           setColor(Color.WHITE)
                           cornerRadius = 22f
                       }
+
                       elevation = 3f
                       isClickable = true
                       setOnClickListener { action() }
@@ -227,6 +257,7 @@ jobs:
 
                   val params = LinearLayout.LayoutParams(-1, -2)
                   params.bottomMargin = 12
+
                   content.addView(box, params)
               }
 
@@ -251,8 +282,14 @@ jobs:
                   }
 
                   title("Hızlı işlemler")
-                  button("Yeni not oluştur") { addItem(false) }
-                  button("Yeni prompt oluştur") { addItem(true) }
+
+                  button("Yeni not oluştur") {
+                      addItem(false)
+                  }
+
+                  button("Yeni prompt oluştur") {
+                      addItem(true)
+                  }
               }
 
               private fun addItem(prompt: Boolean) {
@@ -266,9 +303,14 @@ jobs:
                       .setView(input)
                       .setPositiveButton("Kaydet") { _, _ ->
                           val value = input.text.toString().trim()
+
                           if (value.isNotEmpty()) {
-                              if (prompt) prompts.add(value)
-                              else notes.add(value)
+                              if (prompt) {
+                                  prompts.add(value)
+                              } else {
+                                  notes.add(value)
+                              }
+
                               saveData()
                               showList(prompt)
                           }
@@ -279,10 +321,17 @@ jobs:
 
               private fun showList(prompt: Boolean) {
                   layout()
+
                   val items = if (prompt) prompts else notes
 
-                  title(if (prompt) "Prompt kütüphanesi" else "Notlarım")
-                  button("Yeni kayıt ekle") { addItem(prompt) }
+                  title(
+                      if (prompt) "Prompt kütüphanesi"
+                      else "Notlarım"
+                  )
+
+                  button("Yeni kayıt ekle") {
+                      addItem(prompt)
+                  }
 
                   items.toList().forEach { item ->
                       card(item, "Kaydedilmiş içerik") {
@@ -298,19 +347,22 @@ jobs:
                                       items.remove(item)
                                       saveData()
                                       showList(prompt)
+
                                   } else if (prompt) {
-                                      val clipboard = getSystemService(
-                                          CLIPBOARD_SERVICE
-                                      ) as android.content.ClipboardManager
+                                      val clipboard =
+                                          getSystemService(CLIPBOARD_SERVICE)
+                                              as android.content.ClipboardManager
 
                                       clipboard.setPrimaryClip(
                                           ClipData.newPlainText("Prompt", item)
                                       )
 
                                       Toast.makeText(
-                                          this, "Kopyalandı",
+                                          this,
+                                          "Kopyalandı",
                                           Toast.LENGTH_SHORT
                                       ).show()
+
                                   } else {
                                       AlertDialog.Builder(this)
                                           .setMessage(item)
@@ -322,7 +374,9 @@ jobs:
                       }
                   }
 
-                  button("Ana sayfa") { dashboard() }
+                  button("Ana sayfa") {
+                      dashboard()
+                  }
               }
 
               private fun showTools() {
@@ -348,28 +402,37 @@ jobs:
                       }
                   }
 
-                  button("Ana sayfa") { dashboard() }
+                  button("Ana sayfa") {
+                      dashboard()
+                  }
               }
 
               private fun backup() {
+                  val noteArray = JSONArray()
+                  notes.forEach { noteArray.put(it) }
+
+                  val promptArray = JSONArray()
+                  prompts.forEach { promptArray.put(it) }
+
                   val data = JSONObject().apply {
                       put("application", "EDAYAZ AI TOOLBOX")
                       put("version", "1.0.0")
-                      put("notes", JSONArray(notes))
-                      put("prompts", JSONArray(prompts))
+                      put("notes", noteArray)
+                      put("prompts", promptArray)
                   }
 
                   val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                       addCategory(Intent.CATEGORY_OPENABLE)
                       type = "application/json"
-                      putExtra(Intent.EXTRA_TITLE, "edayaz-backup.json")
+                      putExtra(
+                          Intent.EXTRA_TITLE,
+                          "edayaz-backup.json"
+                      )
                   }
 
                   backupText = data.toString(2)
                   startActivityForResult(intent, 100)
               }
-
-              private var backupText = ""
 
               @Deprecated("Compatibility callback")
               override fun onActivityResult(
@@ -377,21 +440,31 @@ jobs:
                   resultCode: Int,
                   data: Intent?
               ) {
-                  super.onActivityResult(requestCode, resultCode, data)
+                  super.onActivityResult(
+                      requestCode,
+                      resultCode,
+                      data
+                  )
 
                   if (requestCode == 100 && resultCode == RESULT_OK) {
                       data?.data?.let { uri ->
                           try {
                               contentResolver.openOutputStream(uri)?.use {
-                                  it.write(backupText.toByteArray(Charsets.UTF_8))
+                                  it.write(
+                                      backupText.toByteArray(Charsets.UTF_8)
+                                  )
                               }
+
                               Toast.makeText(
-                                  this, "Yedek oluşturuldu",
+                                  this,
+                                  "Yedek oluşturuldu",
                                   Toast.LENGTH_LONG
                               ).show()
+
                           } catch (_: Exception) {
                               Toast.makeText(
-                                  this, "Yedekleme başarısız",
+                                  this,
+                                  "Yedekleme başarısız",
                                   Toast.LENGTH_LONG
                               ).show()
                           }
@@ -402,18 +475,26 @@ jobs:
           EOF
 
       - name: Verify Android SDK
+        shell: bash
         run: |
-          echo "SDK=$ANDROID_SDK_ROOT"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           java -version
           sdkmanager --list_installed
           gradle --version
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug --stacktrace 2>&1 | tee build.log
 
       - name: Verify APK
+        shell: bash
         run: |
+          set -e
           test -s app/build/outputs/apk/debug/app-debug.apk
+          echo "APK generated successfully."
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
           sha256sum app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
@@ -428,6 +509,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p reports
+
           {
             echo "EDAYAZ AI TOOLBOX - BUILD REPORT"
             echo "================================"
@@ -438,6 +520,7 @@ jobs:
             echo "BRANCH: $GITHUB_REF_NAME"
             echo "COMMIT: $GITHUB_SHA"
             echo ""
+
             echo "APK STATUS:"
             if [ -s app/build/outputs/apk/debug/app-debug.apk ]; then
               echo "SUCCESS: APK generated"
@@ -446,19 +529,35 @@ jobs:
             else
               echo "FAILED: APK not generated"
             fi
+
             echo ""
             echo "JAVA:"
             java -version 2>&1 || true
+
             echo ""
             echo "ANDROID SDK:"
             echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+            sdkmanager --list_installed 2>&1 || true
+
             echo ""
             echo "GRADLE:"
             gradle --version 2>&1 || true
+
+            echo ""
+            echo "BUILD ERROR DETAILS:"
+            if [ -f build.log ]; then
+              tail -n 150 build.log
+            else
+              echo "Build log was not created."
+            fi
+
             echo ""
             echo "NEXT ACTION:"
-            echo "Download this report and send it to ChatGPT for diagnosis."
+            echo "Send this report to ChatGPT for diagnosis."
+
           } > reports/chatgpt-report.txt
+
+          cat reports/chatgpt-report.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload ChatGPT diagnostic report
         if: always()
